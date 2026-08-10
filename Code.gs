@@ -152,6 +152,18 @@ function calcularFactores_(claveEntrada, marcaEntrada, corridaEntrada, ingresoEn
     if (isFinite(valorMin)) ingresoMinimoPP = valorMin;
   }
 
+  // Validación exacta del mínimo de PP a nivel de centavos.
+  // Antes se consideraba alcanzado únicamente porque la fila/rango ya tenía PP > 0,
+  // lo que podía marcar como válido $10,306.00 cuando el mínimo real era $10,306.62.
+  const alcanzoPPExacto = ingresoMinimoPP == null
+    ? factor.pp > 0
+    : Math.round(ingreso * 100) >= Math.round(ingresoMinimoPP * 100);
+
+  // Si todavía no alcanza el mínimo exacto, PP debe mostrarse en cero para evitar
+  // una respuesta contradictoria ("no alcanzaste" pero mostrando un PP positivo).
+  const ppResultado = alcanzoPPExacto ? factor.pp : 0;
+  const ppTextoResultado = alcanzoPPExacto ? formatoFactor_(factor.ppTexto, factor.pp) : '0';
+
   const resultado = {
     ok: true,
     empleado: empleado.empleado,
@@ -159,12 +171,12 @@ function calcularFactores_(claveEntrada, marcaEntrada, corridaEntrada, ingresoEn
     corrida,
     ingreso,
     ingresoMinimoPP,
-    alcanzoPP: factor.pp > 0,
+    alcanzoPP: alcanzoPPExacto,
     factor: {
       pk: factor.pk,
-      pp: factor.pp,
+      pp: ppResultado,
       pkTexto: formatoFactor_(factor.pkTexto, factor.pk),
-      ppTexto: formatoFactor_(factor.ppTexto, factor.pp),
+      ppTexto: ppTextoResultado,
       rangoDesde: factor.limite
     }
   };
