@@ -121,10 +121,25 @@ function calcularFactores_(claveEntrada, marcaEntrada, corridaEntrada, ingresoEn
     pk: buscarColumna_(encabezados, ['PK', 'PK1']),
     pp: buscarColumna_(encabezados, ['PP', 'PP1']),
     ingreso: buscarColumna_(encabezados, ['INGRESO']),
-    ingresoMinimo: buscarColumna_(encabezados, ['INGRESOMINIMO'])
+    ingresoMinimo: buscarColumna_(encabezados, ['INGRESOMINIMO']),
+    km: buscarColumna_(encabezados, ['KM', 'KILOMETROS', 'KILOMETRAJE'])
   };
   if (idx.pk < 0 || idx.pp < 0 || idx.ingreso < 0) {
     return { ok: false, mensaje: 'No pude identificar las columnas PK, PP e INGRESO en esta pestaña.' };
+  }
+
+  // KM corresponde a toda la corrida, no a cada rango de PP/PK. Algunas tablas
+  // lo tienen capturado una sola vez debajo del encabezado KM, por lo que no debemos
+  // buscarlo necesariamente en la misma fila del rango seleccionado.
+  let kmCorrida = NaN;
+  if (idx.km >= 0) {
+    for (let i = 1; i < valores.length; i++) {
+      const candidatoKm = numero_(valores[i][idx.km]);
+      if (isFinite(candidatoKm) && candidatoKm > 0) {
+        kmCorrida = candidatoKm;
+        break;
+      }
+    }
   }
 
   const filas = [];
@@ -177,9 +192,32 @@ function calcularFactores_(claveEntrada, marcaEntrada, corridaEntrada, ingresoEn
       pp: ppResultado,
       pkTexto: formatoFactor_(factor.pkTexto, factor.pk),
       ppTexto: ppTextoResultado,
-      rangoDesde: factor.limite
+      rangoDesde: factor.limite,
+      km: kmCorrida
     }
   };
+
+  // El cálculo de sueldo se entrega únicamente a administradores.
+  // Fórmula: (PP × KM) + (PK × KM) = sueldo estimado antes de impuestos/descuentos.
+  if (empleado.empleado.rol === 'ADMIN') {
+    const km = kmCorrida;
+    if (isFinite(km) && km >= 0) {
+      const pagoPP = ppResultado * km;
+      const pagoPK = factor.pk * km;
+      resultado.calculoSueldo = {
+        disponible: true,
+        km,
+        pagoPP,
+        pagoPK,
+        sueldoAntesImpuestos: pagoPP + pagoPK
+      };
+    } else {
+      resultado.calculoSueldo = {
+        disponible: false,
+        mensaje: 'No encontré un kilometraje válido debajo del encabezado KM en esta corrida.'
+      };
+    }
+  }
 
   registrarEvento_('CONSULTA', empleado.empleado, {
     marca: resultado.marca.nombre,
