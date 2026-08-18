@@ -79,10 +79,15 @@
           <div class="assistant-avatar">AF<span></span></div>
           <div><b>Asistente de factores</b><span>En línea · Respuesta inmediata</span></div>
         </div>
-        <button id="restartBtn" class="restart-btn" type="button" title="Reiniciar consulta" aria-label="Reiniciar consulta">
+        <div class="topbar-actions">
+          <button id="installAppBtn" class="install-app-btn" type="button" title="Instalar en este dispositivo" aria-label="Instalar aplicación">
+            <span>⬇</span><span>Instalar</span>
+          </button>
+          <button id="restartBtn" class="restart-btn" type="button" title="Reiniciar consulta" aria-label="Reiniciar consulta">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>Reiniciar</span>
         </button>
+        </div>
       </header>
 
       <section class="chat-card" aria-label="Conversación con Asegura tu Factor">
@@ -112,9 +117,32 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=6').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=8').catch(() => {});
       });
     }
+  </script>
+
+  <script>
+  (()=>{
+    const btn=document.getElementById('installAppBtn');
+    if(!btn) return;
+    let deferredPrompt=null;
+    const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
+    if(standalone){ btn.style.display='none'; return; }
+    window.addEventListener('beforeinstallprompt',(e)=>{ e.preventDefault(); deferredPrompt=e; btn.classList.add('ready'); });
+    btn.addEventListener('click',async()=>{
+      if(deferredPrompt){
+        deferredPrompt.prompt();
+        try{ await deferredPrompt.userChoice; }catch(e){}
+        deferredPrompt=null;
+        return;
+      }
+      const isiOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+      if(isiOS){ alert('Para instalar Asegura tu Factor: toca Compartir en Safari y después “Agregar a pantalla de inicio”.'); }
+      else{ alert('En Chrome abre el menú ⋮ y selecciona “Instalar aplicación” o “Agregar a pantalla principal”. Si no aparece, recarga la página e inténtalo nuevamente.'); }
+    });
+    window.addEventListener('appinstalled',()=>{btn.style.display='none';});
+  })();
   </script>
 </body>
 </html>
